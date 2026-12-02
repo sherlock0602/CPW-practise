@@ -322,13 +322,25 @@
             .writing-actions {width:min(300px,calc(100vw - 44px));}
             .mistake-mode-badge {position:static;margin-bottom:8px;}
         }
+
+        .reward-layer {position:fixed;inset:0;z-index:8;pointer-events:none;overflow:hidden;}
+        #reward-canvas {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+        .reward-toast {position:absolute;top:clamp(8px,2vh,18px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;max-width:calc(100% - 24px);width:max-content;box-sizing:border-box;padding:12px 20px;background:#153b2a;color:#fff;border:2px solid var(--reward-accent,#ffe27a);border-radius:20px;box-shadow:0 6px 24px #173b2a55;animation:reward-enter 2.35s ease both;}
+        .reward-icon {font-size:clamp(32px,6vw,50px);line-height:1.2;animation:reward-pop .65s cubic-bezier(.2,.8,.2,1.3) both;}
+        .reward-heading {font-size:clamp(18px,4vw,25px);font-weight:900;color:var(--reward-accent,#ffe27a);}
+        .reward-name {font-size:16px;font-weight:bold;line-height:1.5;}
+        .reward-next {font-size:12px;opacity:.87;line-height:1.5;}
+        .static-reward .reward-toast,.static-reward .reward-icon {animation:none;}
+        @keyframes reward-enter {0%{opacity:0;transform:translate(-50%,-15px) scale(.92)} 12%,82%{opacity:1;transform:translate(-50%,0) scale(1)} 100%{opacity:0;transform:translate(-50%,-10px) scale(.98)}}
+        @keyframes reward-pop {0%{transform:scale(.55) rotate(-14deg)} 65%{transform:scale(1.15) rotate(7deg)} 100%{transform:scale(1) rotate(0)}}
+        @media(max-width:700px){.reward-toast{padding:8px 12px;gap:8px;}.reward-name{font-size:14px;}.reward-next{font-size:11px;}}
         @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;}}
     </style>
 </head>
 <body>
 
     <header>
-        <div class="header-title">✏️ 字音字形 <small class="version">V3.2</small></div>
+        <div class="header-title">✏️ 字音字形 <small class="version">V3.3</small></div>
         <div class="header-controls">
             <button class="sys-btn" onclick="openSettings()">⚙️ 練習設定</button>
             <button class="sys-btn" onclick="openAudit()" id="audit-btn">題庫檢查</button>
@@ -341,6 +353,7 @@
                 <button id="tab-notebook" onclick="switchTab('notebook')">錯題本</button>
             </div>
             <div class="streak-badge" id="streak-display" title="連續首次獨立答對，每5題額外10分">🔥 連答 0</div>
+            <button class="sys-btn" id="reward-toggle" aria-pressed="true" onclick="toggleRewards()">✨ 動畫：開</button>
             <div class="score-badge">⭐ <span id="score-display">0</span></div>
         </div>
     </header>
@@ -451,6 +464,14 @@
             <div id="audit-summary"></div><div id="audit-list"></div>
             <p class="settings-help">格式檢查不等於教育部辭典校對；不會自行更改答案。格式不合格的題目暫停出題，原始資料保留。</p>
         </section>
+    </div>
+
+    <div id="reward-layer" class="reward-layer" hidden>
+        <canvas id="reward-canvas" aria-hidden="true"></canvas>
+        <div class="reward-toast" role="status" aria-live="polite" aria-atomic="true">
+            <span id="reward-icon" class="reward-icon" aria-hidden="true"></span>
+            <div><div class="reward-heading" id="reward-heading"></div><div class="reward-name" id="reward-name"></div><div class="reward-next" id="reward-next"></div></div>
+        </div>
     </div>
 
     <script>
@@ -584,14 +605,14 @@ function isCurrent(epoch,type,idx){return epoch===session.epoch&&session.type===
 function stopWriter(){writerEpoch++;const old=writer;writer=null;try{old?.cancelQuiz();}catch(e){console.warn(e);} $('hanzi-writer-target').replaceChildren();}
 function invalidate(){session.epoch++;session.phase='idle';if(nextTimer!==null){clearTimeout(nextTimer);nextTimer=null;}if(recognition){recognition.abort();recognition=null;}stopWriter();resetInk();}
 function showView(id){for(const el of document.querySelectorAll('main > .container'))el.classList.toggle('active',el.id===id+'-container');}
-function switchTab(type){if(![...TYPES,'notebook'].includes(type))return;invalidate();session.type=type;session.mode=type==='notebook'?'normal':state[type].active;session.writingMode='blank';render();saveData();}
+function switchTab(type){if(![...TYPES,'notebook'].includes(type))return;stopReward();invalidate();session.type=type;session.mode=type==='notebook'?'normal':state[type].active;session.writingMode='blank';render();saveData();}
 function updateStatus(){
     const r=currentRun();
-    const s=session.type==='notebook'?'錯題紀錄與複習':r?`${session.mode==='review'?'錯題複習':r.paper==='all'?'全部試卷':`試卷 ${r.paper}`}｜每連續 5 題首次獨立答對，額外 +10 分`:'尚無可用練習題目';
+    const s=session.type==='notebook'?'錯題紀錄與複習':r?`${session.mode==='review'?'錯題複習':r.paper==='all'?'全部試卷':`試卷 ${r.paper}`}｜每連續 5 題首次獨立答對，額外 +10 分｜下一個神祕成就：${(Math.floor(streak/10)+1)*10} 題`:'尚無可用練習題目';
     $('status-text').textContent=s+(storageNotice?'｜'+storageNotice:'');
     $('return-normal').hidden=session.mode!=='review'||session.type==='notebook';
     $('score-display').textContent=totalScore;$('notebook-score').textContent=totalScore;
-    $('streak-display').textContent=`🔥 連答 ${streak}`;$('streak-display').title=`最高連答 ${bestStreak}；每5題額外10分`;
+    $('streak-display').textContent=`🔥 連答 ${streak}`;$('streak-display').title=`最高連答 ${bestStreak}；每5題額外10分；下一個神祕動畫：${(Math.floor(streak/10)+1)*10} 題`;
 }
 function feedback(msg='',error=false){if(!TYPES.includes(session.type))return;const el=$(`${session.type}-feedback`);el.textContent=msg;el.classList.toggle('error',error);}
 function syncControls(){const locked=session.phase!=='ready';for(let i=0;i<4;i++)$(`pinyin-opt${i}`).disabled=locked;
@@ -637,6 +658,7 @@ function settle(epoch,type,idx,points,hint=false){
     totalScore+=points+bonus;r.earned+=points+bonus;r.bonus+=bonus;r.pos++;r.dirty=false;r.hinted=false;
     feedback(`${hint?'描紅完成':'答對了'}！ +${points} 分${bonus?` 🔥 連答 ${streak} 題，獎勵 +${bonus} 分！`:''}`);
     updateStatus();saveData();
+    if(bonus && streak%10===0){try{showReward(streak);}catch(e){console.warn('獎勵動畫無法播放',e);}}
     nextTimer=setTimeout(()=>{nextTimer=null;if(session.epoch!==epoch||session.type!==type||session.phase!=='settled')return;invalidate();session.writingMode='blank';render();saveData();},800);
     return true;
 }
@@ -723,10 +745,67 @@ async function recognizeHandwriting(){
     }catch(e){if(alive())feedback(timedOut?'辨識逾時，筆跡已保留，請重試。':'辨識連線失敗，筆跡已保留，請檢查網路後重試。',true);}
     finally{clearTimeout(timeout);if(recognition===controller){recognition=null;if(session.phase==='recognizing'&&isCurrent(epoch,'writing',idx))session.phase='ready';syncControls();}}
 }
+// V3.3：純前端連答里程碑，與作答／計分完全分離。
+const rewardThemes = [
+    {name:'星光初現',icon:'⭐',kind:'star',colors:['#ffe27a','#ffb52b','#fff7cf','#65d992']},
+    {name:'煙火盛典',icon:'🎆',kind:'firework',colors:['#ff638e','#ffd34d','#68c8ff','#a18bff','#72e5a2']},
+    {name:'流星奇遇',icon:'☄️',kind:'meteor',colors:['#91e6ff','#c6b1ff','#ffffff','#6ea7ff']},
+    {name:'彩虹之門',icon:'🌈',kind:'rainbow',colors:['#ff6680','#ffb54d','#ffe467','#61d99a','#69aaff','#b78bff']},
+    {name:'黃金寶藏',icon:'👑',kind:'coin',colors:['#ffcf48','#ffe88d','#d99424','#fff5c1']},
+    {name:'火箭升空',icon:'🚀',kind:'rocket',colors:['#ffa24b','#ffe58a','#ff6c58','#d5ecff']},
+    {name:'銀河旋舞',icon:'🌌',kind:'galaxy',colors:['#b2a1ff','#86ddff','#f8b3ff','#ffffff']},
+    {name:'神龍降臨',icon:'🐉',kind:'dragon',colors:['#69e8a3','#f9de68','#33be81','#d3ffca']},
+    {name:'極光幻境',icon:'💎',kind:'aurora',colors:['#70efcb','#6fb8ff','#c6a2ff','#f7e4ff']},
+    {name:'百題傳奇',icon:'🏆',kind:'legend',colors:['#ffe27a','#ffb63c','#ffffff','#71e5a8','#ff9fcf']}
+];
+const rewardCanvas=$('reward-canvas'), rewardCtx=rewardCanvas.getContext('2d');
+const rewardMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+let rewardFrame=null,rewardTimeout=null,rewardGeneration=0,rewardEnabled=true;
+try {rewardEnabled=localStorage.getItem('shulin_reward_motion')!=='off';}catch{}
+function syncRewardToggle(){const b=$('reward-toggle');b.textContent=rewardEnabled?'✨ 動畫：開':'✨ 動畫：關';b.setAttribute('aria-pressed',String(rewardEnabled));}
+function toggleRewards(){rewardEnabled=!rewardEnabled;try{localStorage.setItem('shulin_reward_motion',rewardEnabled?'on':'off');}catch{}if(!rewardEnabled)stopReward();syncRewardToggle();}
+function stopReward(){rewardGeneration++;if(rewardFrame!==null)cancelAnimationFrame(rewardFrame);if(rewardTimeout!==null)clearTimeout(rewardTimeout);rewardFrame=rewardTimeout=null;$('reward-layer').hidden=true;if(rewardCtx)rewardCtx.clearRect(0,0,rewardCanvas.width,rewardCanvas.height);}
+function rewardShape(ctx,x,y,r,rotation,kind,color,alpha){ctx.save();ctx.translate(x,y);ctx.rotate(rotation);ctx.globalAlpha=Math.max(0,Math.min(1,alpha));ctx.fillStyle=color;ctx.strokeStyle=color;ctx.beginPath();
+    if(kind==='star'||kind==='legend'){for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.43:r;const xx=Math.cos(a)*rr,yy=Math.sin(a)*rr;i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy);}ctx.closePath();ctx.fill();}
+    else if(kind==='coin'){ctx.ellipse(0,0,r*.75,r,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha*=.7;ctx.strokeStyle='#a76414';ctx.lineWidth=1.4;ctx.stroke();}
+    else if(kind==='aurora'||kind==='rainbow'){ctx.moveTo(0,-r);ctx.lineTo(r*.62,0);ctx.lineTo(0,r);ctx.lineTo(-r*.62,0);ctx.closePath();ctx.fill();}
+    else if(kind==='meteor'||kind==='rocket'){const g=ctx.createLinearGradient(-r*5,0,r,0);g.addColorStop(0,'transparent');g.addColorStop(1,color);ctx.fillStyle=g;ctx.fillRect(-r*5,-r*.36,r*5,r*.72);ctx.fillStyle=color;ctx.arc(0,0,r*.65,0,Math.PI*2);ctx.fill();}
+    else {ctx.arc(0,0,r*.7,0,Math.PI*2);ctx.fill();}ctx.restore();}
+function showReward(n){if(n<10||n%10!==0)return;stopReward();const level=n/10,theme=rewardThemes[(level-1)%rewardThemes.length],cycle=Math.floor((level-1)/rewardThemes.length);const layer=$('reward-layer');
+    $('reward-icon').textContent=theme.icon;$('reward-heading').textContent=`連答 ${n} 題！`;$('reward-name').textContent=cycle?`${theme.name} · 第 ${cycle+1} 章`:`${theme.name} 解鎖！`;$('reward-next').textContent=`下一個神祕成就：${n+10} 題`;
+    // 關閉動畫時仍顯示靜態成就，且不影響原有積分。
+    const animate=rewardEnabled&&!rewardMotion.matches&&!!rewardCtx;layer.classList.toggle('static-reward',!animate);layer.style.setProperty('--reward-accent',theme.colors[0]);layer.hidden=false;
+    const generation=rewardGeneration;const duration=animate?2350:1500;
+    rewardTimeout=setTimeout(()=>{if(generation===rewardGeneration)stopReward();},duration+50);
+    if(!animate)return;
+    const start=performance.now(),random=(a,b)=>a+Math.random()*(b-a),kind=theme.kind;
+    const particles=Array.from({length:Math.min(112,58+level*3)},(_,i)=>({a:random(0,Math.PI*2),speed:random(.35,1),radius:random(2,7),phase:random(0,1),spin:random(-4,4),color:theme.colors[i%theme.colors.length],side:i%2?1:-1,group:i%3}));
+    let w=0,h=0;
+    function draw(now){if(generation!==rewardGeneration)return;const t=(now-start)/duration;if(t>=1){stopReward();return;}
+        const ww=window.innerWidth,hh=window.innerHeight,dpr=Math.min(2,window.devicePixelRatio||1);if(ww!==w||hh!==h){w=ww;h=hh;rewardCanvas.width=Math.round(w*dpr);rewardCanvas.height=Math.round(h*dpr);rewardCtx.setTransform(dpr,0,0,dpr,0,0);}const c=rewardCtx;c.clearRect(0,0,w,h);const s=Math.min(w,h),fade=Math.min(1,(1-t)*4);
+        // 保持中央題目清楚：特效集中在左右及上緣。
+        if(kind==='rainbow'||kind==='aurora'){c.save();c.globalAlpha=.32*fade;for(let j=0;j<theme.colors.length;j++){c.beginPath();c.strokeStyle=theme.colors[j];c.lineWidth=5+j*1.4;for(let x=0;x<=w;x+=12){const y=15+j*8+Math.sin(x/w*Math.PI*2+t*4+j*.32)*24;x?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();}c.restore();}
+        for(const p of particles){let x,y,angle=p.a,alpha=fade;const u=Math.max(0,t-p.phase*.2),edge=p.side===1?w*.94:w*.06;
+            if(kind==='firework'||kind==='legend'||kind==='star'){const a=p.a,r=s*(.035+u*.46)*p.speed;x=edge+Math.cos(a)*r*.65;y=h*(.12+p.group*.19)+Math.sin(a)*r+u*u*95;alpha*=Math.min(1,u*15);}
+            else if(kind==='meteor'){x=(p.side===1?w*.82:w*.02)+u*s*.28;y=-40+p.phase*h*.45+u*h*.65;angle=Math.atan2(h*.65,s*.28);}
+            else if(kind==='coin'){x=edge+Math.sin(p.a+u*7)*s*.10;y=-50+p.phase*h*.35+u*h*.75;angle=u*p.spin;}
+            else if(kind==='rocket'){x=edge+Math.sin(p.a+u*9)*s*.09;y=h*(1-u)-p.phase*h*.35;angle=-Math.PI/2;}
+            else if(kind==='galaxy'){const a=p.a+u*5,r=s*(.05+p.speed*.16);x=edge+Math.cos(a)*r;y=h*.36+Math.sin(a)*r*1.7;angle=a;}
+            else if(kind==='dragon'){x=edge+Math.sin(u*9+p.phase*6)*s*.07;y=h*.85-u*h*.75+p.phase*45;angle=u*4+p.a;}
+            else {x=edge+Math.sin(p.a+u*5)*s*.13;y=h*.9-u*h*.85+p.phase*80;angle=u*p.spin;}
+            rewardShape(c,x,y,p.radius,angle,kind,p.color,alpha);
+        }
+        rewardFrame=requestAnimationFrame(draw);
+    }
+    rewardFrame=requestAnimationFrame(draw);
+}
+syncRewardToggle();
+
 validateBank();bankVersion=fingerprint();for(const t of TYPES)state[t].normal=newRun(eligible(t));loadData();
 $('audit-btn').textContent=`題庫檢查${audit.length?' ('+audit.length+')':''}`;
 switchTab(session.type);
-window.addEventListener('pagehide',()=>saveData());
+window.addEventListener('pagehide',()=>{stopReward();saveData();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopReward();});
 
     </script>
 </body>
