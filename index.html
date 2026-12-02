@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>字音字形練習</title>
+    <title>字音字形練習 V3.2</title>
     <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
     <script src="questions.js"></script>
     <style>
@@ -272,13 +272,66 @@
         .mistake-list { display: flex; flex-direction: column; gap: 10px; }
         .mistake-item { background: #ffeaa7; color: #d35400; padding: 10px 15px; border-radius: 8px; font-size: 18px; font-weight: bold; display: flex; justify-content: space-between; }
         .empty-msg { text-align: center; color: #999; font-weight: bold; margin-top: 50px; }
+
+        [hidden] { display: none !important; }
+        .version {font-size:12px;opacity:.85;font-weight:normal;}
+        header {gap:10px; flex-wrap:wrap;}
+        .header-controls {flex-wrap:wrap; justify-content:flex-end; gap:7px;}
+        .streak-badge {color:#fff;background:rgba(255,255,255,.18);padding:6px 10px;border-radius:20px;font-size:14px;font-weight:bold;white-space:nowrap;}
+        .status-bar {display:flex;align-items:center;justify-content:center;gap:10px;min-height:32px;padding:4px 12px;color:#28723a;background:#e3f2e6;font-size:14px;text-align:center;}
+        .status-bar button {border:1px solid #80D08A;}
+        .question-feedback {min-height:24px;margin-top:12px;font-size:17px;font-weight:bold;color:#28723a;text-align:center;}
+        .question-feedback.error {color:#b83a30;}
+        .option-btn:disabled,.action-btn:disabled,.writing-modes button:disabled {cursor:default;opacity:.65;transform:none;}
+        .option-btn.correct:disabled {opacity:1;}
+        .main-question {font-size:clamp(34px,5.8vw,85px);overflow-wrap:anywhere;}
+        .complete-view {align-items:center;justify-content:center;text-align:center;box-sizing:border-box;}
+        .complete-icon {font-size:60px;}
+        .complete-actions {display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+        .secondary-btn {background:#e4f2e7;color:#24763a;}
+        .modal {position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:#142a1c80;padding:16px;box-sizing:border-box;}
+        .modal-panel {background:white;border:3px solid var(--card-border);border-radius:20px;padding:22px;width:min(480px,100%);max-height:85vh;overflow:auto;box-sizing:border-box;box-shadow:0 12px 40px #1234;color:var(--text-dark);}
+        .audit-panel {width:min(720px,100%);}
+        .modal-head {display:flex;align-items:center;justify-content:space-between;margin-bottom:15px;}
+        .modal-head h2 {margin:0;color:var(--theme-green);font-size:23px;}
+        #settings-form {display:grid;gap:14px;}
+        #settings-form label {display:grid;gap:6px;font-weight:bold;}
+        #settings-form input,#settings-form select {font:inherit;padding:10px;border:1px solid #80D08A;border-radius:8px;background:#fff;color:var(--text-dark);width:100%;box-sizing:border-box;}
+        .settings-help {font-size:14px;color:#597161;line-height:1.6;margin:0;}
+        .audit-entry {padding:8px 0;border-bottom:1px solid #e7eee8;font-size:14px;overflow-wrap:anywhere;}
+        .audit-entry.error {color:#b83a30;}
+        .audit-table {width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;}
+        .audit-table th,.audit-table td {padding:6px;border-bottom:1px solid #dce9df;text-align:center;}
+        @media (max-width:700px), (max-height:550px) {
+            body {height:auto;min-height:100dvh;overflow:auto;}
+            main {padding:12px;align-items:flex-start;}
+            .container {max-height:none;height:auto;min-height:340px;}
+            .left-card {min-height:180px;padding:14px;}
+            .progress-text {margin-top:14px;}
+            .summary-view {padding:16px;box-sizing:border-box;}
+        }
+        @media (max-width:700px) {
+            header {padding:10px;justify-content:center;}
+            .header-controls {justify-content:center;}
+            .container.active {flex-direction:column;gap:12px;}
+            .right-grid {min-height:180px;gap:8px;}
+            .option-btn {min-height:80px;font-size:25px;}
+            .mistake-columns {flex-direction:column;}
+            .mistake-col {height:auto;max-height:320px;}
+            .writing-area-wrapper {width:min(300px,calc(100vw - 44px));height:auto;aspect-ratio:1;}
+            .writing-actions {width:min(300px,calc(100vw - 44px));}
+            .mistake-mode-badge {position:static;margin-bottom:8px;}
+        }
+        @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;}}
     </style>
 </head>
 <body>
 
     <header>
-        <div class="header-title">✏️ 字音字形</div>
+        <div class="header-title">✏️ 字音字形 <small class="version">V3.2</small></div>
         <div class="header-controls">
+            <button class="sys-btn" onclick="openSettings()">⚙️ 練習設定</button>
+            <button class="sys-btn" onclick="openAudit()" id="audit-btn">題庫檢查</button>
             <button class="sys-btn" onclick="saveData(true)">💾 儲存進度</button>
             <button class="sys-btn danger" onclick="resetAll()">🔄 重新開始</button>
             
@@ -287,18 +340,21 @@
                 <button id="tab-writing" onclick="switchTab('writing')">字形</button>
                 <button id="tab-notebook" onclick="switchTab('notebook')">錯題本</button>
             </div>
+            <div class="streak-badge" id="streak-display" title="連續首次獨立答對，每5題額外10分">🔥 連答 0</div>
             <div class="score-badge">⭐ <span id="score-display">0</span></div>
         </div>
     </header>
 
+    <div class="status-bar" role="status"><span id="status-text">正在載入題庫…</span><button id="return-normal" class="sys-btn" hidden onclick="returnNormal()">回一般練習</button></div>
     <main>
         <!-- 讀音練習區 -->
-        <div id="pinyin-container" class="container active">
+        <div id="pinyin-container" class="container">
             <div class="left-card">
                 <div class="mistake-mode-badge" id="pinyin-mistake-badge">錯題複習模式</div>
                 <div class="instruction-text">請選出正確的讀音</div>
                 <div class="main-question" id="pinyin-q"></div>
                 <div class="progress-text" id="pinyin-progress"></div>
+                <div class="question-feedback" id="pinyin-feedback" role="status" aria-live="polite"></div>
             </div>
             <div class="right-grid">
                 <button class="option-btn" id="pinyin-opt0" onclick="checkPinyin(0)"></button>
@@ -315,6 +371,7 @@
                 <div class="instruction-text">請根據注音寫出正確的字形</div>
                 <div class="main-question" id="writing-q"></div>
                 <div class="progress-text" id="writing-progress"></div>
+                <div class="question-feedback" id="writing-feedback" role="status" aria-live="polite"></div>
             </div>
             <div class="right-writing">
                 <div class="writing-modes">
@@ -361,386 +418,316 @@
                 </div>
             </div>
         </div>
+        <div id="complete-container" class="container summary-view complete-view">
+            <div class="complete-icon">🏆</div>
+            <h2 class="summary-title" id="complete-title">本回合完成！</h2>
+            <p id="complete-detail"></p>
+            <p id="complete-score"></p>
+            <div class="complete-actions">
+                <button class="btn-practice" onclick="openSettings(session.type)">開始新回合</button>
+                <button class="btn-practice secondary-btn" onclick="switchTab('notebook')">查看錯題本</button>
+                <button class="btn-practice secondary-btn" id="complete-review" onclick="startMistakePractice(session.type)">複習本類錯題</button>
+                <button class="btn-practice secondary-btn" id="complete-normal" onclick="returnNormal()" hidden>回一般練習</button>
+            </div>
+        </div>
     </main>
+    <div class="modal" id="settings-modal" hidden>
+        <section class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+            <div class="modal-head"><h2 id="settings-title">練習設定</h2><button class="sys-btn" onclick="closeModal('settings-modal')" aria-label="關閉">✕</button></div>
+            <form id="settings-form">
+                <label>練習類型<select id="settings-type"><option value="pinyin">字音</option><option value="writing">字形</option></select></label>
+                <label>題庫範圍<select id="settings-paper"><option value="all">全部試卷</option><option value="A">試卷 A</option><option value="B">試卷 B</option><option value="C">試卷 C</option></select></label>
+                <label>練習題數<input id="settings-count" type="number" min="1" step="1" required></label>
+                <div class="settings-help" id="settings-help"></div>
+                <button type="button" class="sys-btn" onclick="setAllCount()">使用全部可用題目</button>
+                <p class="settings-help">依原題庫順序出題。開始新回合會替換該題型的一般練習進度，但保留總積分、錯題本及另一題型的進度。</p>
+                <button type="submit" class="btn-practice">開始新回合</button>
+            </form>
+        </section>
+    </div>
+    <div class="modal" id="audit-modal" hidden>
+        <section class="modal-panel audit-panel" role="dialog" aria-modal="true" aria-labelledby="audit-title">
+            <div class="modal-head"><h2 id="audit-title">題庫格式檢查</h2><button class="sys-btn" onclick="closeModal('audit-modal')" aria-label="關閉">✕</button></div>
+            <div id="audit-summary"></div><div id="audit-list"></div>
+            <p class="settings-help">格式檢查不等於教育部辭典校對；不會自行更改答案。格式不合格的題目暫停出題，原始資料保留。</p>
+        </section>
+    </div>
 
     <script>
-        // --- 核心狀態管理 ---
-        let totalScore = 0;
-        let state = {
-            pinyin: { index: 0, mistakes: new Set() },
-            writing: { index: 0, mistakes: new Set() }
-        };
-
-        // 練習模式狀態
-        let session = {
-            mode: 'normal', // 'normal' 或 'mistake'
-            type: 'pinyin', // 'pinyin' 或 'writing'
-            mistakeQueue: [], // 錯題模式下要練習的題目索引陣列
-            queueIndex: 0,
-            answered: false,
-            writingMode: 'blank'
-        };
-
-        let writer = null;
-
-        // --- 初始化與存檔系統 ---
-        window.onload = () => {
-            if (typeof pinyinData === 'undefined' || typeof writingData === 'undefined') {
-                alert("找不到題庫檔案 questions.js，請確認檔案位置。");
-                return;
-            }
-            loadData(); // 載入本地進度
-            switchTab('pinyin');
-        };
-
-        function loadData() {
-            const saved = localStorage.getItem('shulin_practice_v2');
-            if (saved) {
-                const data = JSON.parse(saved);
-                totalScore = data.score || 0;
-                state.pinyin.index = data.pinyinIndex || 0;
-                state.writing.index = data.writingIndex || 0;
-                state.pinyin.mistakes = new Set(data.pinyinMistakes || []);
-                state.writing.mistakes = new Set(data.writingMistakes || []);
-            }
-        }
-
-        function saveData(showMsg = false) {
-            const data = {
-                score: totalScore,
-                pinyinIndex: state.pinyin.index,
-                writingIndex: state.writing.index,
-                pinyinMistakes: Array.from(state.pinyin.mistakes),
-                writingMistakes: Array.from(state.writing.mistakes)
-            };
-            localStorage.setItem('shulin_practice_v2', JSON.stringify(data));
-            if (showMsg) alert('進度已成功儲存！下次開啟將自動載入。');
-        }
-
-        function resetAll() {
-            if (confirm('確定要清除所有進度、分數與錯題紀錄，重新開始嗎？\n(此動作無法復原)')) {
-                localStorage.removeItem('shulin_practice_v2');
-                location.reload();
-            }
-        }
-
-        // --- 介面切換 ---
-        function switchTab(tab) {
-            // 切換分頁時，回到正常模式
-            session.mode = 'normal';
-            session.type = tab === 'notebook' ? 'notebook' : tab;
-            
-            document.getElementById('tab-pinyin').classList.toggle('active', tab === 'pinyin');
-            document.getElementById('tab-writing').classList.toggle('active', tab === 'writing');
-            document.getElementById('tab-notebook').classList.toggle('active', tab === 'notebook');
-            
-            document.getElementById('pinyin-container').classList.remove('active');
-            document.getElementById('writing-container').classList.remove('active');
-            document.getElementById('notebook-container').classList.remove('active');
-
-            if (tab === 'notebook') {
-                document.getElementById('notebook-container').classList.add('active');
-                renderNotebook();
+'use strict';
+const $ = id => document.getElementById(id);
+const TYPES = ['pinyin','writing'];
+const names = {pinyin:'字音',writing:'字形'};
+const STORE = 'shulin_practice_v3', LEGACY = 'shulin_practice_v2';
+const raw = {pinyin:typeof pinyinData === 'undefined' ? null : pinyinData, writing:typeof writingData === 'undefined' ? null : writingData};
+const bank = {pinyin:[],writing:[]};
+const audit = [];
+const validPaper = ['A','B','C'];
+const normalize = s => s.trim().replace(/一/g,'ㄧ');
+const isZhuyin = s => /^[\u3105-\u3129]+[ˊˇˋ˙]?$/.test(s) || /^˙[\u3105-\u3129]+$/.test(s);
+function issue(type,idx,level,message,q='') { audit.push({type,idx,level,message,q}); }
+function validateBank() {
+    for(const type of TYPES) {
+        if(!Array.isArray(raw[type])) {issue(type,-1,'error','找不到有效的題庫陣列');continue;}
+        const seen = new Map();
+        bank[type] = Array.from(raw[type],(item,idx)=>{
+            const q = typeof item?.q==='string' ? item.q.trim() : '';
+            let invalid=false;
+            const err = msg => {invalid=true;issue(type,idx,'error',msg,q);};
+            const warn = msg => issue(type,idx,'warning',msg,q);
+            if(!q) err('題目缺漏');
+            const paper = item?.paper;
+            if(!validPaper.includes(paper)) err('缺少有效試卷標記（A/B/C）');
+            let result;
+            if(type==='pinyin') {
+                if(!/「[^「」]」/u.test(q) || (q.match(/「/g)||[]).length!==1 || (q.match(/」/g)||[]).length!==1) err('未正確標記單一測驗字');
+                if(!Array.isArray(item?.opts) || item.opts.length!==4 || item.opts.some(x=>typeof x!=='string')) err('必須有四個文字選項');
+                const opts = Array.isArray(item?.opts) ? item.opts.map(x=>typeof x==='string'?normalize(x):'') : [];
+                if(opts.some((x,i)=>x!==item.opts[i])) warn('已在顯示時統一「一／ㄧ」或移除注音前後空白');
+                if(opts.some(x=>!isZhuyin(x))) err('選項含不合格注音格式');
+                const ans=item?.ans;
+                if(!Number.isInteger(ans)||ans<0||ans>=4) err('正確答案索引必須是 0–3');
+                if(new Set(opts).size!==opts.length) {
+                    if(opts.filter(x=>x===opts[ans]).length>1) err('正確答案出現在多個選項');
+                    else warn('有重複的干擾選項；保留原題，建議教師修訂');
+                }
+                result={q,opts,ans,paper};
             } else {
-                document.getElementById(tab + '-container').classList.add('active');
-                if (tab === 'pinyin') loadPinyinQuestion();
+                const match=q.match(/\[([^\[\]]+)\]/g);
+                let display=q;
+                if(!match||match.length!==1||(q.match(/\[/g)||[]).length!==1||(q.match(/\]/g)||[]).length!==1) err('必須有一組注音方括號');
                 else {
-                    setWritingMode(session.writingMode);
-                    initWritingQuestion();
+                    const original=match[0].slice(1,-1), norm=normalize(original);
+                    if(norm!==original) warn('已在顯示時統一「一／ㄧ」或移除注音前後空白');
+                    if(!isZhuyin(norm)) err('方括號內不是有效注音');
+                    display=q.replace(match[0],`[${norm}]`);
                 }
+                const ans=item?.ans;
+                if(typeof ans!=='string'||!/^\p{Script=Han}$/u.test(ans)) err('答案必須是單一漢字');
+                result={q:display,ans,paper};
             }
-            updateProgress();
-            saveData(false); // 自動背景存檔
-        }
-
-        function updateProgress() {
-            document.getElementById('score-display').innerText = totalScore;
-            document.getElementById('notebook-score').innerText = totalScore;
-
-            if (session.type === 'notebook') return;
-
-            const isMistake = (session.mode === 'mistake');
-            document.getElementById(`${session.type}-mistake-badge`).style.display = isMistake ? 'block' : 'none';
-
-            const progEl = document.getElementById(`${session.type}-progress`);
-            if (isMistake) {
-                progEl.innerText = `錯題複習：第 ${session.queueIndex + 1} 題 / 共 ${session.mistakeQueue.length} 題`;
-            } else {
-                const max = session.type === 'pinyin' ? pinyinData.length : writingData.length;
-                progEl.innerText = `正常進度：第 ${state[session.type].index + 1} 題 / 共 ${max} 題`;
+            if(q) {
+                if(seen.has(result.q)) warn(`題目文字重複（原始第 ${seen.get(result.q)+1} 題）；保留不同試卷來源`);
+                else seen.set(result.q,idx);
             }
-        }
-
-        function getCurrentIndex() {
-            return session.mode === 'mistake' ? session.mistakeQueue[session.queueIndex] : state[session.type].index;
-        }
-
-        function goNextQuestion() {
-            if (session.mode === 'mistake') {
-                session.queueIndex++;
-                if (session.queueIndex >= session.mistakeQueue.length) {
-                    alert('恭喜！本次錯題練習完成！');
-                    switchTab('notebook');
-                    return;
-                }
-            } else {
-                state[session.type].index++;
-                const max = session.type === 'pinyin' ? pinyinData.length : writingData.length;
-                if (state[session.type].index >= max) {
-                    alert('恭喜！本大題所有題目已全部練習完畢！');
-                    switchTab('notebook');
-                    return;
-                }
+            return invalid?null:result;
+        });
+    }
+}
+function eligible(type,paper='all') {return bank[type].flatMap((q,i)=>q&&(paper==='all'||q.paper===paper)?[i]:[]);}
+function fingerprint() {let h=2166136261;for(const c of JSON.stringify(raw)){h=Math.imul(h^c.charCodeAt(0),16777619);}return (h>>>0).toString(16);}
+let bankVersion='', totalScore=0, streak=0, bestStreak=0, storageNotice='';
+function newRun(queue,paper='all') {return {queue:[...queue],pos:0,dirty:false,hinted:false,earned:0,bonus:0,paper};}
+let state={pinyin:{normal:null,review:null,mistakes:new Set(),active:'normal'},writing:{normal:null,review:null,mistakes:new Set(),active:'normal'}};
+let session={type:'pinyin',mode:'normal',writingMode:'blank',phase:'idle',epoch:0};
+let nextTimer=null, recognition=null, writer=null, writerEpoch=0;
+const nonnegative=n=>Number.isSafeInteger(n)&&n>=0?n:0;
+const validIndex=(t,i)=>Number.isInteger(i)&&!!bank[t][i];
+function restoreRun(type,r) {
+    if(!r||!Array.isArray(r.queue)||!Number.isInteger(r.pos)||r.pos<0||r.pos>r.queue.length) return null;
+    if(r.queue.some(i=>!validIndex(type,i))||new Set(r.queue).size!==r.queue.length) return null;
+    return {queue:[...r.queue],pos:r.pos,dirty:!!r.dirty,hinted:!!r.hinted,earned:nonnegative(r.earned),bonus:nonnegative(r.bonus),paper:validPaper.includes(r.paper)?r.paper:'all'};
+}
+function loadData() {
+    try {
+        const saved=localStorage.getItem(STORE);
+        if(saved) {
+            const d=JSON.parse(saved);
+            if(!d||typeof d!=='object') throw new Error('無效進度');
+            totalScore=nonnegative(d.score);bestStreak=nonnegative(d.bestStreak);
+            if(d.bankVersion!==bankVersion) {storageNotice='題庫已變更；為避免錯題對應錯誤，已保留積分並重建練習進度。';return;}
+            streak=nonnegative(d.streak);bestStreak=Math.max(bestStreak,streak);
+            for(const t of TYPES) {
+                const s=d.types?.[t];if(!s)continue;
+                state[t].normal=restoreRun(t,s.normal)||state[t].normal;
+                state[t].review=restoreRun(t,s.review);
+                state[t].mistakes=new Set(Array.isArray(s.mistakes)?s.mistakes.filter(i=>validIndex(t,i)):[]);
+                state[t].active=s.active==='review'&&state[t].review?'review':'normal';
             }
-
-            setTimeout(() => {
-                if (session.type === 'pinyin') loadPinyinQuestion();
-                else {
-                    setWritingMode('blank');
-                    initWritingQuestion();
-                }
-                updateProgress();
-                saveData(false);
-            }, 800);
+            if([...TYPES,'notebook'].includes(d.tab))session.type=d.tab;
+            return;
         }
-
-        // --- 錯題本邏輯 ---
-        function renderNotebook() {
-            const pList = document.getElementById('pinyin-mistake-list');
-            const wList = document.getElementById('writing-mistake-list');
-            pList.innerHTML = ''; wList.innerHTML = '';
-
-            if (state.pinyin.mistakes.size === 0) pList.innerHTML = '<div class="empty-msg">太棒了！目前沒有字音錯題。</div>';
-            else {
-                state.pinyin.mistakes.forEach(idx => {
-                    const data = pinyinData[idx];
-                    pList.innerHTML += `<div class="mistake-item"><span>${data.q}</span> <span>${data.opts[data.ans]}</span></div>`;
-                });
+        const old=localStorage.getItem(LEGACY);
+        if(old) {
+            const d=JSON.parse(old);if(!d||typeof d!=='object')throw new Error('無效舊進度');
+            totalScore=nonnegative(d.score);
+            for(const t of TYPES) {
+                const r=state[t].normal;
+                const oldIndex=nonnegative(d[`${t}Index`]);
+                r.pos=r.queue.filter(i=>i<oldIndex).length;
+                const m=d[`${t}Mistakes`];state[t].mistakes=new Set(Array.isArray(m)?m.filter(i=>validIndex(t,i)):[]);
             }
-
-            if (state.writing.mistakes.size === 0) wList.innerHTML = '<div class="empty-msg">太棒了！目前沒有字形錯題。</div>';
-            else {
-                state.writing.mistakes.forEach(idx => {
-                    const data = writingData[idx];
-                    const cleanQ = data.q.replace(/\[(.*?)\]/, '（$1）');
-                    wList.innerHTML += `<div class="mistake-item"><span>${cleanQ}</span> <span>解答：${data.ans}</span></div>`;
-                });
-            }
+            storageNotice='已轉移 V2 積分及有效的原始題目進度；連答從 0 開始。';
         }
+    } catch(err) {console.warn(err);storageNotice='舊進度無法讀取，已使用新練習狀態。';}
+}
+function saveData(showMsg=false) {
+    try {
+        const types=Object.fromEntries(TYPES.map(t=>[t,{...state[t],mistakes:[...state[t].mistakes]}]));
+        localStorage.setItem(STORE,JSON.stringify({bankVersion,score:totalScore,streak,bestStreak,types,tab:session.type}));
+        if(showMsg) alert('進度已成功儲存！下次開啟將自動載入。');
+        return true;
+    } catch(err) {console.warn(err);storageNotice='瀏覽器無法儲存進度，請勿直接關閉網頁。';updateStatus();if(showMsg)alert(storageNotice);return false;}
+}
+function resetAll() {
+    if(!confirm('確定清除全部進度、分數與錯題紀錄，重新開始嗎？\n此動作無法復原。'))return;
+    invalidate();
+    try{localStorage.removeItem(STORE);localStorage.removeItem(LEGACY);}catch(e){alert('無法清除瀏覽器儲存資料。');}
+    totalScore=streak=bestStreak=0;storageNotice='';
+    for(const t of TYPES)state[t]={normal:newRun(eligible(t)),review:null,mistakes:new Set(),active:'normal'};
+    switchTab('pinyin');
+}
+function currentRun(){return TYPES.includes(session.type)?state[session.type][session.mode]:null;}
+function currentIndex(){const r=currentRun();return r?.queue[r.pos];}
+function currentQuestion(){return TYPES.includes(session.type)?bank[session.type][currentIndex()]:null;}
+function isCurrent(epoch,type,idx){return epoch===session.epoch&&session.type===type&&currentIndex()===idx;}
+function stopWriter(){writerEpoch++;const old=writer;writer=null;try{old?.cancelQuiz();}catch(e){console.warn(e);} $('hanzi-writer-target').replaceChildren();}
+function invalidate(){session.epoch++;session.phase='idle';if(nextTimer!==null){clearTimeout(nextTimer);nextTimer=null;}if(recognition){recognition.abort();recognition=null;}stopWriter();resetInk();}
+function showView(id){for(const el of document.querySelectorAll('main > .container'))el.classList.toggle('active',el.id===id+'-container');}
+function switchTab(type){if(![...TYPES,'notebook'].includes(type))return;invalidate();session.type=type;session.mode=type==='notebook'?'normal':state[type].active;session.writingMode='blank';render();saveData();}
+function updateStatus(){
+    const r=currentRun();
+    const s=session.type==='notebook'?'錯題紀錄與複習':r?`${session.mode==='review'?'錯題複習':r.paper==='all'?'全部試卷':`試卷 ${r.paper}`}｜每連續 5 題首次獨立答對，額外 +10 分`:'尚無可用練習題目';
+    $('status-text').textContent=s+(storageNotice?'｜'+storageNotice:'');
+    $('return-normal').hidden=session.mode!=='review'||session.type==='notebook';
+    $('score-display').textContent=totalScore;$('notebook-score').textContent=totalScore;
+    $('streak-display').textContent=`🔥 連答 ${streak}`;$('streak-display').title=`最高連答 ${bestStreak}；每5題額外10分`;
+}
+function feedback(msg='',error=false){if(!TYPES.includes(session.type))return;const el=$(`${session.type}-feedback`);el.textContent=msg;el.classList.toggle('error',error);}
+function syncControls(){const locked=session.phase!=='ready';for(let i=0;i<4;i++)$(`pinyin-opt${i}`).disabled=locked;
+    $('mode-blank').disabled=locked;$('mode-hint').disabled=locked;
+    $('btn-recognize').disabled=locked;$('btn-recognize').textContent=session.phase==='recognizing'?'辨識中…':'辨識送出';
+    document.querySelector('.btn-clear').disabled=locked;
+}
+function render(){
+    for(const t of [...TYPES,'notebook'])$(`tab-${t}`).classList.toggle('active',t===session.type);
+    updateStatus();
+    if(session.type==='notebook'){showView('notebook');renderNotebook();return;}
+    const r=currentRun(), q=currentQuestion();
+    if(!r||!q){session.phase='complete';syncControls();showView('complete');
+        $('complete-title').textContent=r?.queue.length?`${names[session.type]}${session.mode==='review'?'錯題複習':'練習'}完成！`:'目前沒有可練習的題目';
+        $('complete-detail').textContent=`已完成 ${r?.pos||0} / ${r?.queue.length||0} 題｜最高連答 ${bestStreak}`;
+        $('complete-score').textContent=`本回合新增 ${r?.earned||0} 分（連答獎勵 ${r?.bonus||0} 分）｜累積 ${totalScore} 分`;
+        $('complete-review').hidden=state[session.type].mistakes.size===0;
+        $('complete-normal').hidden=session.mode!=='review';return;
+    }
+    session.phase='ready';showView(session.type);
+    $(`${session.type}-mistake-badge`).style.display=session.mode==='review'?'block':'none';
+    $(`${session.type}-progress`).textContent=`${session.mode==='review'?'錯題複習':'正常進度'}：第 ${r.pos+1} 題 / 共 ${r.queue.length} 題｜試卷 ${q.paper}`;
+    feedback(r.hinted?'本題已使用提示，不計入連答獎勵。':r.dirty?'本題曾答錯，仍可繼續完成。':'');
+    if(session.type==='pinyin'){
+        $('pinyin-q').textContent=q.q;
+        q.opts.forEach((o,i)=>{const b=$(`pinyin-opt${i}`);b.textContent=o;b.className='option-btn';});
+    } else {
+        const el=$('writing-q');const m=q.q.match(/^(.*?)\[([^\]]+)\](.*)$/s);el.replaceChildren();
+        if(m){const span=document.createElement('span');span.className='zhuyin-highlight';span.textContent=m[2];el.append(m[1]+'（',span,'）'+m[3]);}else el.textContent=q.q;
+        applyWritingMode('blank');
+    }
+    syncControls();
+}
+function markWrong(msg){const r=currentRun(),idx=currentIndex();if(!r||!validIndex(session.type,idx))return;r.dirty=true;streak=0;state[session.type].mistakes.add(idx);feedback(msg,true);updateStatus();saveData();}
+function markHint(){const r=currentRun(),idx=currentIndex();if(!r||!validIndex(session.type,idx))return;r.hinted=true;streak=0;state[session.type].mistakes.add(idx);updateStatus();saveData();}
+function settle(epoch,type,idx,points,hint=false){
+    if(!isCurrent(epoch,type,idx)||!['ready','recognizing'].includes(session.phase))return false;
+    const r=currentRun();session.phase='settled';syncControls();
+    if(hint)markHint();
+    let bonus=0;
+    if(!r.dirty&&!r.hinted&&!hint){streak++;bestStreak=Math.max(bestStreak,streak);if(streak%5===0)bonus=10;}else streak=0;
+    if(session.mode==='review'&&!r.hinted&&!hint)state[type].mistakes.delete(idx);
+    totalScore+=points+bonus;r.earned+=points+bonus;r.bonus+=bonus;r.pos++;r.dirty=false;r.hinted=false;
+    feedback(`${hint?'描紅完成':'答對了'}！ +${points} 分${bonus?` 🔥 連答 ${streak} 題，獎勵 +${bonus} 分！`:''}`);
+    updateStatus();saveData();
+    nextTimer=setTimeout(()=>{nextTimer=null;if(session.epoch!==epoch||session.type!==type||session.phase!=='settled')return;invalidate();session.writingMode='blank';render();saveData();},800);
+    return true;
+}
+function checkPinyin(selected){
+    if(session.type!=='pinyin'||session.phase!=='ready')return;const q=currentQuestion(),idx=currentIndex(),epoch=session.epoch;if(!q||!Number.isInteger(selected)||selected<0||selected>3)return;
+    const b=$(`pinyin-opt${selected}`);
+    if(selected===q.ans){b.classList.add('correct');settle(epoch,'pinyin',idx,10);}
+    else {b.classList.add('wrong');markWrong('再試一次！');setTimeout(()=>{if(isCurrent(epoch,'pinyin',idx))b.classList.remove('wrong');},500);}
+}
+function renderNotebook(){
+    for(const t of TYPES){const list=$(`${t}-mistake-list`);list.replaceChildren();
+        if(!state[t].mistakes.size){const empty=document.createElement('div');empty.className='empty-msg';empty.textContent=`太棒了！目前沒有${names[t]}錯題。`;list.append(empty);continue;}
+        for(const i of state[t].mistakes){const q=bank[t][i];if(!q)continue;const row=document.createElement('div');row.className='mistake-item';const a=document.createElement('span'),b=document.createElement('span');a.textContent=q.q.replace(/\[(.*?)\]/,'（$1）');b.textContent=t==='pinyin'?q.opts[q.ans]:'解答：'+q.ans;row.append(a,b);list.append(row);}
+    }
+}
+function startMistakePractice(t){if(!TYPES.includes(t))return;const s=state[t];
+    if(s.review&&s.review.pos<s.review.queue.length){s.active='review';switchTab(t);return;}
+    const queue=[...s.mistakes].filter(i=>validIndex(t,i));if(!queue.length){alert('目前沒有錯題可以練習喔！');return;}
+    s.review=newRun(queue);s.active='review';switchTab(t);
+}
+function returnNormal(){if(!TYPES.includes(session.type))return;state[session.type].active='normal';switchTab(session.type);}
+function openSettings(type=session.type){const t=TYPES.includes(type)?type:'pinyin';$('settings-type').value=t;const r=state[t].normal;$('settings-paper').value=r?.paper||'all';updateSettings(true);$('settings-modal').hidden=false;}
+function closeModal(id){$(id).hidden=true;}
+function updateSettings(reset=false){const t=$('settings-type').value,p=$('settings-paper').value,max=eligible(t,p).length,el=$('settings-count');el.max=max;el.min=max?1:0;
+    if(reset||!Number.isInteger(Number(el.value))||Number(el.value)<1||Number(el.value)>max)el.value=max;
+    $('settings-help').textContent=`${names[t]}｜${p==='all'?'全部試卷':'試卷 '+p}：共 ${max} 題可練習。`;
+    $('settings-form').querySelector('[type=submit]').disabled=max===0;
+}
+function setAllCount(){updateSettings(true);}
+$('settings-type').addEventListener('change',()=>updateSettings(true));$('settings-paper').addEventListener('change',()=>updateSettings(true));
+$('settings-form').addEventListener('submit',e=>{e.preventDefault();const t=$('settings-type').value,p=$('settings-paper').value,queue=eligible(t,p),n=Number($('settings-count').value);if(!Number.isInteger(n)||n<1||n>queue.length){alert('請輸入有效的練習題數。');return;}
+    const old=state[t].normal;if(old&&old.pos<old.queue.length&&(old.pos>0||old.dirty||old.hinted)&&!confirm('開始新回合將替換目前的一般練習進度，確定嗎？'))return;
+    state[t].normal=newRun(queue.slice(0,n),p);state[t].active='normal';streak=0;closeModal('settings-modal');switchTab(t);
+});
+function openAudit(){const summary=$('audit-summary'),list=$('audit-list');summary.replaceChildren();list.replaceChildren();
+    const p=document.createElement('p');const errors=audit.filter(x=>x.level==='error').length;p.textContent=`共 ${errors} 項格式錯誤、${audit.length-errors} 項提醒（同一題可能有多項）。`;summary.append(p);
+    const table=document.createElement('table');table.className='audit-table';for(const values of [['題庫','A 卷','B 卷','C 卷','原始／可用'],...TYPES.map(t=>[names[t],...validPaper.map(p=>eligible(t,p).length),`${raw[t]?.length||0}／${eligible(t).length}`])]){const tr=document.createElement('tr');values.forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td);});table.append(tr);}summary.append(table);
+    for(const x of audit){const el=document.createElement('div');el.className=`audit-entry ${x.level==='error'?'error':''}`;el.textContent=`${x.level==='error'?'⛔ 暫停出題':'提醒'}｜${names[x.type]}${x.idx>=0?` 原始第 ${x.idx+1} 題` : ''} ${x.q}：${x.message}`;list.append(el);}
+    if(!audit.length)list.textContent='未發現格式問題。';$('audit-modal').hidden=false;
+}
+for(const id of ['settings-modal','audit-modal'])$(id).addEventListener('click',e=>{if(e.target===$(id))closeModal(id);});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')for(const id of ['settings-modal','audit-modal'])closeModal(id);});
+// 描紅：每次重寫建立獨立容器及完成回呼；過期回呼一律失效。
+function applyWritingMode(mode){session.writingMode=mode;$('mode-blank').classList.toggle('active',mode==='blank');$('mode-hint').classList.toggle('active',mode==='hint');$('hanzi-writer-target').style.display=mode==='hint'?'block':'none';$('blank-canvas').style.display=mode==='blank'?'block':'none';$('btn-recognize').style.display=mode==='blank'?'inline-block':'none';resetInk();stopWriter();if(mode==='hint')initHint();}
+function setWritingMode(mode){if(session.type!=='writing'||session.phase!=='ready'||!['blank','hint'].includes(mode)||mode===session.writingMode)return;if(mode==='hint')markHint();applyWritingMode(mode);feedback(mode==='hint'?'提示描紅：本題不計入連答。':currentRun().hinted?'本題已使用提示，不計入連答。':'');syncControls();}
+function initHint(){const q=currentQuestion(),idx=currentIndex(),epoch=session.epoch,version=writerEpoch,target=$('hanzi-writer-target');if(!q)return;
+    const alive=()=>isCurrent(epoch,'writing',idx)&&version===writerEpoch&&session.writingMode==='hint'&&session.phase==='ready';
+    const host=document.createElement('div');host.style.cssText='width:100%;height:100%;display:flex;align-items:center;justify-content:center';target.append(host);
+    const fallback=()=>{if(!alive())return;stopWriter();const el=document.createElement('div');el.style.cssText='font-size:clamp(110px,45vw,220px);color:#aaa;display:flex;align-items:center;justify-content:center;width:100%;height:100%;user-select:none';el.textContent=q.ans;target.append(el);feedback('筆順資料無法載入。請觀察字形後切換空白挑戰。',true);};
+    try {if(typeof HanziWriter==='undefined'){fallback();return;}
+        const size=Math.max(100,Math.min(300,target.clientWidth||300));
+        const w=HanziWriter.create(host,q.ans,{width:size,height:size,padding:20,showCharacter:false,showOutline:true,strokeAnimationSpeed:2,delayBetweenStrokes:50,outlineColor:'#bbb',onLoadCharDataError:fallback});
+        if(!alive()){try{w.cancelQuiz();}catch{}return;}writer=w;
+        const result=w.quiz({onComplete:()=>{if(alive())settle(epoch,'writing',idx,5,true);}});
+        if(result&&typeof result.catch==='function')result.catch(fallback);
+    } catch(e){console.warn(e);fallback();}
+}
+// 手寫：統一 Pointer Events，畫布座標固定換算為 300x300。
+const canvas=$('blank-canvas'),ctx=canvas.getContext('2d');ctx.lineWidth=8;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#1A2B3C';
+let pointer=null,strokesData=[],currentStroke=null;
+function resetInk(){if(pointer!==null){try{if(canvas.hasPointerCapture(pointer))canvas.releasePointerCapture(pointer);}catch{}}pointer=null;currentStroke=null;strokesData=[];ctx.clearRect(0,0,300,300);}
+function clearCanvas(){if(session.type!=='writing'||session.phase!=='ready')return;resetInk();if(session.writingMode==='hint'){stopWriter();initHint();}else feedback(currentRun().hinted?'本題已使用提示，不計入連答。':'');}
+function coords(e){const r=canvas.getBoundingClientRect();return [Math.round(Math.max(0,Math.min(300,(e.clientX-r.left)*300/r.width))),Math.round(Math.max(0,Math.min(300,(e.clientY-r.top)*300/r.height)))];}
+canvas.addEventListener('pointerdown',e=>{if(session.type!=='writing'||session.phase!=='ready'||session.writingMode!=='blank'||pointer!==null||(e.pointerType==='mouse'&&e.button!==0))return;e.preventDefault();pointer=e.pointerId;try{canvas.setPointerCapture(pointer);}catch{}const [x,y]=coords(e);currentStroke=[[x],[y]];ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fillStyle='#1A2B3C';ctx.fill();ctx.beginPath();ctx.moveTo(x,y);});
+canvas.addEventListener('pointermove',e=>{if(pointer!==e.pointerId||!currentStroke)return;e.preventDefault();const [x,y]=coords(e);ctx.lineTo(x,y);ctx.stroke();currentStroke[0].push(x);currentStroke[1].push(y);});
+function finishPointer(e){if(pointer!==e.pointerId)return;if(currentStroke)strokesData.push(currentStroke);pointer=null;currentStroke=null;}
+for(const evt of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(evt,finishPointer);
+// Google 手寫候選判定沿用原版；網路錯誤不計為錯題。
+async function recognizeHandwriting(){
+    if(session.type!=='writing'||session.phase!=='ready'||session.writingMode!=='blank')return;
+    if(pointer!==null){feedback('請先完成目前筆畫。',true);return;}
+    if(!strokesData.length){feedback('請先在空白處寫字喔！',true);return;}
+    const q=currentQuestion(),idx=currentIndex(),epoch=session.epoch;if(!q)return;
+    const controller=new AbortController();recognition=controller;session.phase='recognizing';syncControls();feedback('辨識中…');
+    const payload={options:'enable_pre_space',requests:[{writing_guide:{writing_area_width:300,writing_area_height:300},ink:strokesData.map(s=>s.map(v=>[...v])),language:'zh-TW'}]};
+    let timedOut=false;const timeout=setTimeout(()=>{timedOut=true;controller.abort();},12000);
+    const alive=()=>isCurrent(epoch,'writing',idx)&&recognition===controller&&session.phase==='recognizing';
+    try{
+        const response=await fetch('https://inputtools.google.com/request?ime=handwriting&app=mobilesearch&cs=1&oe=UTF-8',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:controller.signal});
+        if(!response.ok)throw new Error('網路回應錯誤');const json=await response.json();if(!alive())return;
+        const results=json?.[1]?.[0]?.[1];if(json?.[0]!=='SUCCESS'||!Array.isArray(results)||results.some(x=>typeof x!=='string'))throw new Error('無效辨識結果');
+        if(results.includes(q.ans)){if(settle(epoch,'writing',idx,15)){ctx.clearRect(0,0,300,300);strokesData=[];ctx.fillStyle='#20A045';ctx.font='120px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('⭕',150,150);}}
+        else {markWrong(`系統辨識：${results.slice(0,3).join('、')||'未辨識出字形'}。請重寫。`);resetInk();}
+    }catch(e){if(alive())feedback(timedOut?'辨識逾時，筆跡已保留，請重試。':'辨識連線失敗，筆跡已保留，請檢查網路後重試。',true);}
+    finally{clearTimeout(timeout);if(recognition===controller){recognition=null;if(session.phase==='recognizing'&&isCurrent(epoch,'writing',idx))session.phase='ready';syncControls();}}
+}
+validateBank();bankVersion=fingerprint();for(const t of TYPES)state[t].normal=newRun(eligible(t));loadData();
+$('audit-btn').textContent=`題庫檢查${audit.length?' ('+audit.length+')':''}`;
+switchTab(session.type);
+window.addEventListener('pagehide',()=>saveData());
 
-        function startMistakePractice(type) {
-            const mistakes = Array.from(state[type].mistakes);
-            if (mistakes.length === 0) {
-                alert('目前沒有錯題可以練習喔！');
-                return;
-            }
-            
-            session.mode = 'mistake';
-            session.type = type;
-            session.mistakeQueue = mistakes;
-            session.queueIndex = 0;
-
-            document.getElementById('notebook-container').classList.remove('active');
-            document.getElementById(type + '-container').classList.add('active');
-
-            if (type === 'pinyin') loadPinyinQuestion();
-            else {
-                setWritingMode('blank');
-                initWritingQuestion();
-            }
-            updateProgress();
-        }
-
-        // --- 讀音練習邏輯 ---
-        function loadPinyinQuestion() {
-            const idx = getCurrentIndex();
-            if (idx >= pinyinData.length) return;
-            const data = pinyinData[idx];
-            
-            document.getElementById('pinyin-q').innerText = data.q;
-            session.answered = false;
-            
-            for(let i=0; i<4; i++) {
-                const btn = document.getElementById('pinyin-opt' + i);
-                btn.innerText = data.opts[i];
-                btn.className = 'option-btn';
-            }
-        }
-
-        function checkPinyin(selected) {
-            if(session.answered) return;
-            const idx = getCurrentIndex();
-            const data = pinyinData[idx];
-            const btn = document.getElementById('pinyin-opt' + selected);
-            
-            if (selected === data.ans) {
-                btn.classList.add('correct');
-                totalScore += 10;
-                session.answered = true;
-                
-                // 若為錯題模式，答對就從錯題本移除
-                if (session.mode === 'mistake') {
-                    state.pinyin.mistakes.delete(idx);
-                }
-                
-                goNextQuestion();
-            } else {
-                btn.classList.add('wrong');
-                // 答錯加入錯題本 (Set會自動防重複)
-                state.pinyin.mistakes.add(idx);
-                saveData(false);
-                setTimeout(() => btn.classList.remove('wrong'), 500);
-            }
-        }
-
-        // --- 字形練習邏輯 ---
-        function setWritingMode(mode) {
-            session.writingMode = mode;
-            document.getElementById('mode-hint').classList.toggle('active', mode === 'hint');
-            document.getElementById('mode-blank').classList.toggle('active', mode === 'blank');
-            
-            const target = document.getElementById('hanzi-writer-target');
-            const canvas = document.getElementById('blank-canvas');
-            const btnRecog = document.getElementById('btn-recognize');
-
-            if (mode === 'hint') {
-                target.style.display = 'block'; canvas.style.display = 'none'; btnRecog.style.display = 'none';
-                initWritingQuestion();
-            } else {
-                target.style.display = 'none'; canvas.style.display = 'block'; btnRecog.style.display = 'inline-block';
-                clearCanvas();
-            }
-        }
-
-        function initWritingQuestion() {
-            const idx = getCurrentIndex();
-            if (idx >= writingData.length) return;
-            const data = writingData[idx];
-            
-            const displayQ = data.q.replace(/\[(.*?)\]/, '（<span class="zhuyin-highlight">$1</span>）');
-            document.getElementById('writing-q').innerHTML = displayQ;
-
-            if (session.writingMode === 'hint') {
-                document.getElementById('hanzi-writer-target').innerHTML = '';
-                writer = HanziWriter.create('hanzi-writer-target', data.ans, {
-                    width: 300, height: 300, padding: 20,
-                    showCharacter: false, showOutline: true,
-                    strokeAnimationSpeed: 2, delayBetweenStrokes: 50, outlineColor: '#bbb',
-                    // 修改：當字庫缺字時的處理方式
-                    onLoadCharDataError: function(reason) {
-                        alert(`開源字庫目前缺乏「${data.ans}」的描紅資料，已為您直接顯示字形。請觀察後自行點擊「空白挑戰」進行作答！`);
-                        
-                        // 直接在原區塊用灰底大字顯示解答字形
-                        const target = document.getElementById('hanzi-writer-target');
-                        target.innerHTML = `<div style="font-size: 220px; color: #bbb; display: flex; justify-content: center; align-items: center; width: 100%; height: 100%; user-select: none;">${data.ans}</div>`;
-                    }
-                });
-                writer.quiz({
-                    onComplete: function() {
-                        totalScore += 5; 
-                        // 看提示完成，一律加入錯題本
-                        state.writing.mistakes.add(idx);
-                        goNextQuestion();
-                    }
-                });
-            } else {
-                clearCanvas();
-            }
-        }
-
-        // --- Canvas 自由手寫 ---
-        const canvas = document.getElementById('blank-canvas');
-        const ctx = canvas.getContext('2d');
-        ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1A2B3C';
-
-        let isDrawing = false, strokesData = [], currentStroke = [[], []];
-
-        function getCoordinates(e) {
-            const rect = canvas.getBoundingClientRect();
-            const clientX = e.clientX || (e.touches && e.touches[0].clientX);
-            const clientY = e.clientY || (e.touches && e.touches[0].clientY);
-            return { x: clientX - rect.left, y: clientY - rect.top };
-        }
-
-        function startDrawing(e) {
-            e.preventDefault(); isDrawing = true;
-            const pos = getCoordinates(e);
-            ctx.beginPath(); ctx.moveTo(pos.x, pos.y);
-            currentStroke = [[Math.round(pos.x)], [Math.round(pos.y)]];
-        }
-
-        function draw(e) {
-            if (!isDrawing) return;
-            e.preventDefault();
-            const pos = getCoordinates(e);
-            ctx.lineTo(pos.x, pos.y); ctx.stroke();
-            currentStroke[0].push(Math.round(pos.x)); currentStroke[1].push(Math.round(pos.y));
-        }
-
-        function stopDrawing() {
-            if (!isDrawing) return;
-            isDrawing = false;
-            if (currentStroke[0].length > 0) strokesData.push(currentStroke);
-        }
-
-        canvas.addEventListener('pointerdown', startDrawing); canvas.addEventListener('pointermove', draw);
-        canvas.addEventListener('pointerup', stopDrawing); canvas.addEventListener('pointerleave', stopDrawing);
-        canvas.addEventListener('touchstart', startDrawing, {passive: false}); canvas.addEventListener('touchmove', draw, {passive: false});
-        canvas.addEventListener('touchend', stopDrawing);
-
-        function clearCanvas() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height); strokesData = [];
-            if (writer && session.writingMode === 'hint') writer.quiz();
-        }
-
-        // --- API 辨識 ---
-        async function recognizeHandwriting() {
-            if (strokesData.length === 0) { alert('請先在空白處寫字喔！'); return; }
-
-            const idx = getCurrentIndex();
-            const data = writingData[idx];
-            const btnRecog = document.getElementById('btn-recognize');
-            btnRecog.disabled = true; btnRecog.innerText = '辨識中...';
-
-            const payload = {
-                "options": "enable_pre_space",
-                "requests": [{ "writing_guide": { "writing_area_width": 300, "writing_area_height": 300 }, "ink": strokesData, "language": "zh-TW" }]
-            };
-            const targetUrl = 'https://inputtools.google.com/request?ime=handwriting&app=mobilesearch&cs=1&oe=UTF-8';
-
-            try {
-                const response = await fetch(targetUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-                if (!response.ok) throw new Error('網路回應錯誤');
-                const json = await response.json();
-                if (json[0] !== "SUCCESS") throw new Error('API 辨識失敗');
-
-                const results = json[1][0][1];
-                
-                if (results.includes(data.ans)) {
-                    totalScore += 15;
-                    
-                    // 空白挑戰寫對，從錯題本中移除
-                    if (session.mode === 'mistake') {
-                        state.writing.mistakes.delete(idx);
-                    }
-
-                    ctx.clearRect(0, 0, canvas.width, canvas.height);
-                    ctx.fillStyle = '#20A045'; ctx.font = '120px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                    ctx.fillText('⭕', canvas.width/2, canvas.height/2);
-                    goNextQuestion();
-                } else {
-                    alert(`系統認出來是：${results.slice(0, 3).join(', ')}。寫得不太對，請清除重寫！`);
-                    // 寫錯加入錯題本
-                    state.writing.mistakes.add(idx);
-                    saveData(false);
-                    clearCanvas();
-                }
-            } catch (err) {
-                console.error(err); alert('辨識連線失敗，請檢查網路狀態或稍後重試。');
-            } finally {
-                btnRecog.disabled = false; btnRecog.innerText = '辨識送出';
-            }
-        }
     </script>
 </body>
 </html>
